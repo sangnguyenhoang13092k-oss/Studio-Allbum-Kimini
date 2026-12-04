@@ -59,3 +59,24 @@ export interface ToastItem {
   message: string;
   type: ToastType;
 }
+
+export interface AlbumViewerRecord {
+  id: string;
+  albumId: string;
+  deviceId: string;
+  viewHits: number;
+  firstViewedAt: number;
+  lastViewedAt: number;
+}
+
+export interface OnlinePresenceRecord {
+  id: string;
+  deviceId: string;
+  albumId: string | null;
+  albumCode: string;
+  albumTitle: string;
+  mode: ViewMode;
+  isAdmin: boolean;
+  deviceLabel: string;
+  lastSeenAt: number;
+}

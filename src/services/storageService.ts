@@ -3,15 +3,23 @@ import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth'
 import {
   getFirestore,
   doc,
+  getDoc,
   setDoc,
   deleteDoc,
   onSnapshot,
   collection,
+  increment,
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { APP_ID } from '../constants/defaultConfig';
-import type { Album, FirebaseConfig, StudioSettings } from '../types/studio';
+import type {
+  Album,
+  AlbumViewerRecord,
+  FirebaseConfig,
+  OnlinePresenceRecord,
+  StudioSettings,
+} from '../types/studio';
 
 const IDB_NAME = 'StudioAlbumProofingDB';
 const IDB_STORE = 'workspace';
@@ -214,6 +222,95 @@ export interface FirebaseSyncHandles {
   user: User | { uid: string };
   unsubSettings: Unsubscribe;
   unsubAlbums: Unsubscribe;
+  unsubViews: Unsubscribe;
+  unsubPresence: Unsubscribe;
+}
+
+const LOCAL_DEVICE_KEY = 'studio_viewer_device_id_v1';
+const LOCAL_VIEWS_KEY = 'studio_local_album_views_v1';
+let memoryFallbackDeviceId = '';
+
+export function getOrCreateViewerDeviceId(): string {
+  if (typeof window === 'undefined') return 'server_device';
+  try {
+    const existing = window.localStorage.getItem(LOCAL_DEVICE_KEY);
+    if (existing) return existing;
+    const created = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+    window.localStorage.setItem(LOCAL_DEVICE_KEY, created);
+    return created;
+  } catch {
+    if (!memoryFallbackDeviceId) {
+      memoryFallbackDeviceId = `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+    }
+    return memoryFallbackDeviceId;
+  }
+}
+
+export function createTabSessionId(): string {
+  return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function detectDeviceLabel(): string {
+  if (typeof navigator === 'undefined') return 'Thiết bị Web';
+  const ua = navigator.userAgent || '';
+  let os = 'Máy tính';
+  if (/iPhone/i.test(ua)) os = 'iPhone';
+  else if (/iPad/i.test(ua)) os = 'iPad';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Trình duyệt';
+  if (/Zalo/i.test(ua)) browser = 'Zalo';
+  else if (/FBAN|FBAV/i.test(ua)) browser = 'Facebook';
+  else if (/Edg/i.test(ua)) browser = 'Edge';
+  else if (/Chrome|CriOS/i.test(ua)) browser = 'Chrome';
+  else if (/Safari/i.test(ua)) browser = 'Safari';
+  else if (/Firefox/i.test(ua)) browser = 'Firefox';
+
+  return `${os} · ${browser}`;
+}
+
+export function getLocalAlbumViews(): AlbumViewerRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(LOCAL_VIEWS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AlbumViewerRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordLocalAlbumView(albumId: string, deviceId: string): AlbumViewerRecord[] {
+  const list = getLocalAlbumViews();
+  const id = `${albumId}__${deviceId}`;
+  const now = Date.now();
+  const existingIdx = list.findIndex((item) => item.id === id);
+  if (existingIdx >= 0) {
+    list[existingIdx] = {
+      ...list[existingIdx],
+      viewHits: (list[existingIdx].viewHits || 1) + 1,
+      lastViewedAt: now,
+    };
+  } else {
+    list.push({
+      id,
+      albumId,
+      deviceId,
+      viewHits: 1,
+      firstViewedAt: now,
+      lastViewedAt: now,
+    });
+  }
+  try {
+    window.localStorage.setItem(LOCAL_VIEWS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage restriction
+  }
+  return list;
 }
 
 export async function connectFirebaseSync(
@@ -221,6 +318,8 @@ export async function connectFirebaseSync(
   callbacks: {
     onSettings: (partial: Partial<StudioSettings>) => void;
     onAlbums: (albums: Album[]) => void;
+    onViewerRecords?: (records: AlbumViewerRecord[]) => void;
+    onPresenceRecords?: (records: OnlinePresenceRecord[]) => void;
     onError?: (err: unknown) => void;
   },
   seedOnConnect?: { settings: StudioSettings; albums: Album[] },
@@ -304,7 +403,57 @@ export async function connectFirebaseSync(
     (err) => callbacks.onError?.(err),
   );
 
-  return { db, auth, user, unsubSettings, unsubAlbums };
+  const viewsCol = collection(db, 'artifacts', APP_ID, 'public', 'data', 'studio_album_views');
+  const unsubViews = onSnapshot(
+    viewsCol,
+    (snapshot) => {
+      const records: AlbumViewerRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (!d.albumId) return;
+        records.push({
+          id: docSnap.id,
+          albumId: String(d.albumId),
+          deviceId: String(d.deviceId || docSnap.id),
+          viewHits: Number(d.viewHits || 1),
+          firstViewedAt: Number(d.firstViewedAt || d.lastViewedAt || Date.now()),
+          lastViewedAt: Number(d.lastViewedAt || Date.now()),
+        });
+      });
+      callbacks.onViewerRecords?.(records);
+    },
+    () => {
+      // non-fatal analytics listener
+    },
+  );
+
+  const presenceCol = collection(db, 'artifacts', APP_ID, 'public', 'data', 'studio_presence');
+  const unsubPresence = onSnapshot(
+    presenceCol,
+    (snapshot) => {
+      const records: OnlinePresenceRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        records.push({
+          id: docSnap.id,
+          deviceId: String(d.deviceId || docSnap.id),
+          albumId: d.albumId ? String(d.albumId) : null,
+          albumCode: String(d.albumCode || ''),
+          albumTitle: String(d.albumTitle || ''),
+          mode: d.mode === 'admin' ? 'admin' : 'client',
+          isAdmin: Boolean(d.isAdmin),
+          deviceLabel: String(d.deviceLabel || 'Thiết bị Web'),
+          lastSeenAt: Number(d.lastSeenAt || 0),
+        });
+      });
+      callbacks.onPresenceRecords?.(records);
+    },
+    () => {
+      // non-fatal presence listener
+    },
+  );
+
+  return { db, auth, user, unsubSettings, unsubAlbums, unsubViews, unsubPresence };
 }
 
 export async function saveSettingsToFirestore(db: Firestore, settings: StudioSettings): Promise<void> {
@@ -340,4 +489,67 @@ export async function saveAlbumToFirestore(db: Firestore, album: Album): Promise
 export async function deleteAlbumFromFirestore(db: Firestore, albumId: string): Promise<void> {
   const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'studio_albums', albumId);
   await deleteDoc(ref);
+}
+
+export async function recordAlbumViewInFirestore(
+  db: Firestore,
+  albumId: string,
+  deviceId: string,
+): Promise<void> {
+  const docId = `${albumId}__${deviceId}`;
+  const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'studio_album_views', docId);
+  const now = Date.now();
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        albumId,
+        deviceId,
+        viewHits: 1,
+        firstViewedAt: now,
+        lastViewedAt: now,
+      });
+    } else {
+      await setDoc(
+        ref,
+        {
+          albumId,
+          deviceId,
+          viewHits: increment(1),
+          lastViewedAt: now,
+        },
+        { merge: true },
+      );
+    }
+  } catch (err) {
+    console.warn('Unable to record album view in Firestore:', err);
+  }
+}
+
+export async function heartbeatPresenceInFirestore(
+  db: Firestore,
+  record: OnlinePresenceRecord,
+): Promise<void> {
+  const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'studio_presence', record.id);
+  try {
+    await setDoc(
+      ref,
+      {
+        ...record,
+        lastSeenAt: Date.now(),
+      },
+      { merge: true },
+    );
+  } catch {
+    // ignore transient presence error
+  }
+}
+
+export async function removePresenceFromFirestore(db: Firestore, sessionId: string): Promise<void> {
+  const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'studio_presence', sessionId);
+  try {
+    await deleteDoc(ref);
+  } catch {
+    // ignore
+  }
 }

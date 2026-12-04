@@ -49,7 +49,7 @@ export const PinLoginModal: React.FC<PinLoginModalProps> = ({ isOpen, onClose, o
           <Lock className="w-5 h-5" />
         </div>
         <div className="space-y-1">
-          <h3 className="font-serif text-lg font-bold text-zinc-900">Đăng Nhập Trang Quản Lý</h3>
+          <h3 className="font-sans tracking-tight text-lg font-bold text-zinc-900">Đăng Nhập Trang Quản Lý</h3>
           <p className="text-xs text-zinc-500">
             Nhập mật khẩu quản trị của Studio để thiết lập Album &amp; xem toàn bộ kho ảnh không bị chặn.
           </p>
@@ -368,7 +368,7 @@ export const StudioBrandingModal: React.FC<StudioBrandingModalProps> = ({
     <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
       <div className="bg-white rounded-2xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-zinc-200 space-y-5">
         <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-          <h2 className="font-serif text-lg font-bold text-zinc-900 flex items-center gap-2">
+          <h2 className="font-sans tracking-tight text-lg font-bold text-zinc-900 flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-emerald-600" />
             <span>Cài Đặt Studio, Bảo Mật &amp; Đồng Bộ</span>
           </h2>
@@ -441,7 +441,7 @@ export const StudioBrandingModal: React.FC<StudioBrandingModalProps> = ({
                 )}
               </div>
               <div className="min-w-0">
-                <div className="font-serif text-sm sm:text-base font-bold text-amber-300 truncate">
+                <div className="font-sans tracking-tight text-sm sm:text-base font-bold text-amber-300 truncate">
                   {studioName || 'Studio Album Proofing'}
                 </div>
                 <div className="text-xs text-zinc-300 truncate">

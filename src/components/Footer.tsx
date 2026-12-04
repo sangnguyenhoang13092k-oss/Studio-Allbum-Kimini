@@ -29,7 +29,7 @@ export const Footer: React.FC<FooterProps> = ({ settings, hasBottomStickyBar }) 
             )}
           </div>
           <div className="min-w-0 space-y-0.5">
-            <div className="font-serif text-base font-bold text-zinc-900 truncate">
+            <div className="font-sans tracking-tight text-base font-bold text-zinc-900 truncate">
               {settings.studioName || 'Studio Album Proofing'}
             </div>
             {settings.studioAddress && (

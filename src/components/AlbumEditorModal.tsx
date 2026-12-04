@@ -252,7 +252,7 @@ export const AlbumEditorModal: React.FC<AlbumEditorModalProps> = ({
     <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-zinc-200 space-y-5">
         <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-          <h2 className="font-serif text-lg sm:text-xl font-bold text-zinc-900">
+          <h2 className="font-sans tracking-tight text-lg sm:text-xl font-bold text-zinc-900">
             {isCreatingNew ? 'Tạo Album Khách Hàng Mới' : 'Chỉnh Sửa Setup Album & Nguồn Drive'}
           </h2>
           <button type="button" onClick={onClose} className="text-zinc-400 hover:text-zinc-700 p-1">

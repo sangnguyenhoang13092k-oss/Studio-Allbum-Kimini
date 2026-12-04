@@ -40,7 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Camera className="w-4 h-4" />
             )}
           </div>
-          <span className="font-serif text-base sm:text-lg font-bold text-zinc-900 whitespace-nowrap truncate max-w-[160px] sm:max-w-[260px]">
+          <span className="font-sans tracking-tight text-base sm:text-lg font-bold text-zinc-900 whitespace-nowrap truncate max-w-[160px] sm:max-w-[260px]">
             {settings.studioName || 'Studio Album Proofing'}
           </span>
         </div>

@@ -258,7 +258,7 @@ export async function downloadPhotoWithStudioBanner(
 
     ctx.textBaseline = 'middle';
     if (phoneLine) {
-      ctx.font = `700 ${titleFontSize}px "Playfair Display", Georgia, serif`;
+      ctx.font = `700 ${titleFontSize}px "Be Vietnam Pro", "Plus Jakarta Sans", sans-serif`;
       ctx.fillStyle = '#FCD34D';
       ctx.fillText(studioTitle, textX, imgH + bannerH * 0.37);
 
@@ -266,7 +266,7 @@ export async function downloadPhotoWithStudioBanner(
       ctx.fillStyle = '#E4E4E7';
       ctx.fillText(phoneLine, textX, imgH + bannerH * 0.69);
     } else {
-      ctx.font = `700 ${titleFontSize}px "Playfair Display", Georgia, serif`;
+      ctx.font = `700 ${titleFontSize}px "Be Vietnam Pro", "Plus Jakarta Sans", sans-serif`;
       ctx.fillStyle = '#FCD34D';
       ctx.fillText(studioTitle, textX, imgH + bannerH * 0.52);
     }

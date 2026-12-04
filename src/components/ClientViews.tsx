@@ -24,7 +24,7 @@ export const ClientNoAlbumsView: React.FC<ClientNoAlbumsViewProps> = ({ settings
           <p className="text-xs font-medium text-zinc-500">
             {settings.studioName || 'Studio Album Proofing'}
           </p>
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-zinc-900">
+          <h1 className="font-sans tracking-tight text-2xl sm:text-3xl font-bold text-zinc-900">
             Chưa có album nào
           </h1>
           <p className="text-sm text-zinc-600 max-w-md mx-auto leading-relaxed">
@@ -129,14 +129,14 @@ export const ClientCodeGateView: React.FC<ClientCodeGateViewProps> = ({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-medium text-zinc-500">Cổng Duyệt Ảnh Riêng Tư</div>
-            <div className="font-serif text-base font-bold text-zinc-900 truncate">
+            <div className="font-sans tracking-tight text-base font-bold text-zinc-900 truncate">
               {settings.studioName || 'Studio Album Proofing'}
             </div>
           </div>
         </div>
 
         <div className="space-y-2">
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-zinc-900">
+          <h1 className="font-sans tracking-tight text-2xl sm:text-3xl font-bold text-zinc-900">
             Nhập Mã Album Để Xem Ảnh
           </h1>
           <p className="text-sm text-zinc-600 leading-relaxed">

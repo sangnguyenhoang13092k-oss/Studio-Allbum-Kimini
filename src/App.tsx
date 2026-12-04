@@ -4,9 +4,17 @@ import { INITIAL_STUDIO_SETTINGS } from './constants/defaultConfig';
 import {
   connectFirebaseSync,
   createAutoCloudWorkspace,
+  createTabSessionId,
   decodeWorkspaceParam,
   deleteAlbumFromFirestore,
+  detectDeviceLabel,
   fetchAutoCloudWorkspace,
+  getLocalAlbumViews,
+  getOrCreateViewerDeviceId,
+  heartbeatPresenceInFirestore,
+  recordAlbumViewInFirestore,
+  recordLocalAlbumView,
+  removePresenceFromFirestore,
   saveAlbumToFirestore,
   saveSettingsToFirestore,
   StudioIndexedStore,
@@ -38,7 +46,9 @@ import {
 import { ToastContainer } from './components/ToastContainer';
 import type {
   Album,
+  AlbumViewerRecord,
   FirebaseConfig,
+  OnlinePresenceRecord,
   Photo,
   StudioSettings,
   ToastItem,
@@ -75,12 +85,19 @@ export default function App() {
   const [isSitesGuideOpen, setIsSitesGuideOpen] = useState(false);
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [viewerRecords, setViewerRecords] = useState<AlbumViewerRecord[]>(() => getLocalAlbumViews());
+  const [presenceRecords, setPresenceRecords] = useState<OnlinePresenceRecord[]>([]);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
   const dbRef = useRef<Firestore | null>(null);
   const fbHandlesRef = useRef<FirebaseSyncHandles | null>(null);
   const settingsRef = useRef<StudioSettings>(settings);
   const albumsRef = useRef<Album[]>(albums);
   const requestedAlbumParamRef = useRef<string>('');
+  const deviceIdRef = useRef<string>(getOrCreateViewerDeviceId());
+  const tabSessionIdRef = useRef<string>(createTabSessionId());
+  const deviceLabelRef = useRef<string>(detectDeviceLabel());
+  const recordedViewAlbumIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -150,6 +167,8 @@ export default function App() {
         if (fbHandlesRef.current) {
           fbHandlesRef.current.unsubSettings();
           fbHandlesRef.current.unsubAlbums();
+          fbHandlesRef.current.unsubViews();
+          fbHandlesRef.current.unsubPresence();
         }
         const handles = await connectFirebaseSync(
           fbConfig,
@@ -165,6 +184,12 @@ export default function App() {
               syncAlbumSelectionState(loaded);
               persistLocalSnapshot(settingsRef.current, loaded);
               setIsHydrated(true);
+            },
+            onViewerRecords: (records) => {
+              setViewerRecords(records);
+            },
+            onPresenceRecords: (records) => {
+              setPresenceRecords(records);
             },
             onError: (err) => {
               console.error('Firestore sync error:', err);
@@ -260,6 +285,8 @@ export default function App() {
       if (fbHandlesRef.current) {
         fbHandlesRef.current.unsubSettings();
         fbHandlesRef.current.unsubAlbums();
+        fbHandlesRef.current.unsubViews();
+        fbHandlesRef.current.unsubPresence();
       }
     };
   }, [attachFirebase, persistLocalSnapshot, syncAlbumSelectionState]);
@@ -287,6 +314,85 @@ export default function App() {
   }, [albums, unlockedAlbumId]);
 
   const displayedClientAlbum = adminAuthenticated ? activeAlbum : unlockedClientAlbum;
+
+  // Cập nhật đồng hồ kiểm tra thiết bị online mỗi 10 giây
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowTick(Date.now());
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Ghi nhận lượt xem khi khách hàng mở album ở chế độ khách
+  useEffect(() => {
+    if (mode !== 'client' || adminAuthenticated || !displayedClientAlbum) return;
+    const albumId = displayedClientAlbum.id;
+    if (recordedViewAlbumIdsRef.current.has(albumId)) return;
+    recordedViewAlbumIdsRef.current.add(albumId);
+
+    const localUpdated = recordLocalAlbumView(albumId, deviceIdRef.current);
+    if (dbRef.current) {
+      recordAlbumViewInFirestore(dbRef.current, albumId, deviceIdRef.current);
+    } else {
+      setViewerRecords(localUpdated);
+    }
+  }, [mode, adminAuthenticated, displayedClientAlbum]);
+
+  // Phát tín hiệu thiết bị đang online (heartbeat mỗi 20 giây)
+  useEffect(() => {
+    const targetAlbum = mode === 'client' ? displayedClientAlbum : activeAlbum;
+    const buildRecord = (): OnlinePresenceRecord => ({
+      id: tabSessionIdRef.current,
+      deviceId: deviceIdRef.current,
+      albumId: mode === 'client' ? (displayedClientAlbum?.id ?? null) : (targetAlbum?.id ?? null),
+      albumCode: mode === 'client' ? (displayedClientAlbum?.code ?? '') : (targetAlbum?.code ?? ''),
+      albumTitle: mode === 'client' ? (displayedClientAlbum?.title ?? '') : (targetAlbum?.title ?? ''),
+      mode,
+      isAdmin: adminAuthenticated,
+      deviceLabel: deviceLabelRef.current,
+      lastSeenAt: Date.now(),
+    });
+
+    const pushHeartbeat = () => {
+      const rec = buildRecord();
+      setNowTick(rec.lastSeenAt);
+      if (dbRef.current) {
+        heartbeatPresenceInFirestore(dbRef.current, rec);
+      }
+    };
+
+    pushHeartbeat();
+    const interval = setInterval(pushHeartbeat, 20000);
+
+    const handleLeave = () => {
+      if (dbRef.current) {
+        removePresenceFromFirestore(dbRef.current, tabSessionIdRef.current);
+      }
+    };
+    window.addEventListener('pagehide', handleLeave);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('pagehide', handleLeave);
+    };
+  }, [mode, adminAuthenticated, displayedClientAlbum?.id, activeAlbum?.id, isCloudConnected]);
+
+  const effectivePresenceRecords = useMemo(() => {
+    const targetAlbum = mode === 'client' ? displayedClientAlbum : activeAlbum;
+    const selfRecord: OnlinePresenceRecord = {
+      id: tabSessionIdRef.current,
+      deviceId: deviceIdRef.current,
+      albumId: mode === 'client' ? (displayedClientAlbum?.id ?? null) : (targetAlbum?.id ?? null),
+      albumCode: mode === 'client' ? (displayedClientAlbum?.code ?? '') : (targetAlbum?.code ?? ''),
+      albumTitle: mode === 'client' ? (displayedClientAlbum?.title ?? '') : (targetAlbum?.title ?? ''),
+      mode,
+      isAdmin: adminAuthenticated,
+      deviceLabel: deviceLabelRef.current,
+      lastSeenAt: nowTick,
+    };
+    const others = presenceRecords.filter((p) => p.id !== selfRecord.id);
+    return [selfRecord, ...others];
+  }, [presenceRecords, mode, adminAuthenticated, displayedClientAlbum, activeAlbum, nowTick]);
 
   // Cập nhật danh sách album và đồng bộ đa tầng
   const persistWorkspace = useCallback(
@@ -685,6 +791,9 @@ export default function App() {
             albums={albums}
             activeAlbum={activeAlbum}
             settings={settings}
+            viewerRecords={viewerRecords}
+            presenceRecords={effectivePresenceRecords}
+            nowTick={nowTick}
             onSelectAlbum={(id) => setActiveAlbumId(id)}
             onCreateAlbum={() => {
               setIsCreatingNewAlbum(true);

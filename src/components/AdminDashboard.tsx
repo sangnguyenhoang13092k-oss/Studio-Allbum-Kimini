@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Plus,
   SlidersHorizontal,
@@ -15,15 +15,26 @@ import {
   FolderOpen,
   Eye,
   Sparkles,
+  Users,
+  MonitorSmartphone,
+  Activity,
 } from 'lucide-react';
 import { ResilientPhoto } from './ResilientPhoto';
 import { buildClientShareUrl, isSandboxOrIframeUrl } from '../utils/imageExport';
-import type { Album, StudioSettings } from '../types/studio';
+import type {
+  Album,
+  AlbumViewerRecord,
+  OnlinePresenceRecord,
+  StudioSettings,
+} from '../types/studio';
 
 interface AdminDashboardProps {
   albums: Album[];
   activeAlbum: Album | null;
   settings: StudioSettings;
+  viewerRecords: AlbumViewerRecord[];
+  presenceRecords: OnlinePresenceRecord[];
+  nowTick: number;
   onSelectAlbum: (albumId: string) => void;
   onCreateAlbum: () => void;
   onEditAlbum: () => void;
@@ -37,10 +48,23 @@ interface AdminDashboardProps {
   onPreviewAlbumInClientMode: (albumId: string) => void;
 }
 
+const ONLINE_WINDOW_MS = 45_000;
+
+function formatViewTimestamp(ts: number | null): string {
+  if (!ts) return 'Chưa có lượt xem';
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('vi-VN');
+  return `${time} - ${date}`;
+}
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   albums,
   activeAlbum,
   settings,
+  viewerRecords,
+  presenceRecords,
+  nowTick,
   onSelectAlbum,
   onCreateAlbum,
   onEditAlbum,
@@ -62,16 +86,88 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ? buildClientShareUrl(activeAlbum, settings.publicSiteUrl, settings.cloudWorkspaceUrl)
     : '';
 
+  // Thiết bị đang online (trong cửa sổ 45 giây, gom theo deviceId)
+  const onlineDevices = useMemo(() => {
+    const byDevice = new Map<string, OnlinePresenceRecord>();
+    presenceRecords.forEach((rec) => {
+      if (nowTick - rec.lastSeenAt > ONLINE_WINDOW_MS) return;
+      const existing = byDevice.get(rec.deviceId);
+      if (!existing || rec.lastSeenAt > existing.lastSeenAt) {
+        byDevice.set(rec.deviceId, rec);
+      }
+    });
+    return Array.from(byDevice.values()).sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+  }, [presenceRecords, nowTick]);
+
+  // Thống kê người xem & thiết bị online theo từng album
+  const { albumStatsMap, totalUniqueDevicesAcrossAll, totalAlbumViewersSum, totalViewHitsSum } =
+    useMemo(() => {
+      const statsMap = new Map<
+        string,
+        { uniqueViewers: number; totalHits: number; lastViewedAt: number | null; onlineCount: number }
+      >();
+      const albumIds = new Set(albums.map((a) => a.id));
+      const globalDeviceSet = new Set<string>();
+
+      albums.forEach((a) => {
+        statsMap.set(a.id, { uniqueViewers: 0, totalHits: 0, lastViewedAt: null, onlineCount: 0 });
+      });
+
+      const seenPerAlbum = new Map<string, Set<string>>();
+
+      viewerRecords.forEach((rec) => {
+        if (!albumIds.has(rec.albumId)) return;
+        globalDeviceSet.add(rec.deviceId);
+
+        let devSet = seenPerAlbum.get(rec.albumId);
+        if (!devSet) {
+          devSet = new Set<string>();
+          seenPerAlbum.set(rec.albumId, devSet);
+        }
+        devSet.add(rec.deviceId);
+
+        const current = statsMap.get(rec.albumId)!;
+        current.uniqueViewers = devSet.size;
+        current.totalHits += Math.max(1, rec.viewHits || 1);
+        if (!current.lastViewedAt || rec.lastViewedAt > current.lastViewedAt) {
+          current.lastViewedAt = rec.lastViewedAt;
+        }
+      });
+
+      onlineDevices.forEach((dev) => {
+        if (dev.albumId && statsMap.has(dev.albumId)) {
+          statsMap.get(dev.albumId)!.onlineCount += 1;
+        }
+      });
+
+      let viewersSum = 0;
+      let hitsSum = 0;
+      statsMap.forEach((v) => {
+        viewersSum += v.uniqueViewers;
+        hitsSum += v.totalHits;
+      });
+
+      return {
+        albumStatsMap: statsMap,
+        totalUniqueDevicesAcrossAll: globalDeviceSet.size,
+        totalAlbumViewersSum: viewersSum,
+        totalViewHitsSum: hitsSum,
+      };
+    }, [albums, viewerRecords, onlineDevices]);
+
+  const onlineClientCount = onlineDevices.filter((d) => !d.isAdmin).length;
+  const onlineAdminCount = onlineDevices.filter((d) => d.isAdmin).length;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-5">
       {/* Header Bảng Điều Khiển Studio */}
       <section className="bg-white rounded-2xl border border-zinc-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-zinc-900">
+          <h1 className="font-sans tracking-tight text-2xl sm:text-3xl font-bold text-zinc-900">
             Bảng Điều Khiển Studio
           </h1>
           <p className="text-xs sm:text-sm text-zinc-600">
-            Thiết lập số lượng Ảnh Cổng, Ảnh Album, lấy ảnh từ Google Drive và theo dõi kết quả khách chọn.
+            Thiết lập số lượng Ảnh Cổng, Ảnh Album, theo dõi lượt xem khách hàng &amp; thiết bị đang online.
           </p>
         </div>
 
@@ -105,6 +201,177 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </section>
 
+      {/* Thống Kê Tổng Quan Lượt Xem & Thiết Bị Đang Online */}
+      <section className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
+          <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-zinc-500">Tổng Người Xem Album</div>
+              <div className="text-2xl sm:text-3xl font-bold text-zinc-900 font-mono tabular-nums">
+                {totalAlbumViewersSum}
+              </div>
+              <div className="text-[11px] text-zinc-500 tabular-nums">
+                {totalUniqueDevicesAcrossAll} thiết bị riêng biệt · {totalViewHitsSum} lượt mở
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-zinc-500 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span>Thiết Bị Đang Online</span>
+              </div>
+              <div className="text-2xl sm:text-3xl font-bold text-emerald-700 font-mono tabular-nums">
+                {onlineDevices.length}
+              </div>
+              <div className="text-[11px] text-zinc-500 tabular-nums">
+                {onlineClientCount} khách đang xem · {onlineAdminCount} quản trị
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
+              <MonitorSmartphone className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-zinc-500">Kho Album Hiện Có</div>
+              <div className="text-2xl sm:text-3xl font-bold text-zinc-900 font-mono tabular-nums">
+                {albums.length}
+              </div>
+              <div className="text-[11px] text-zinc-500 tabular-nums">
+                {Array.from(albumStatsMap.values()).filter((s) => s.uniqueViewers > 0).length} album đã có người xem
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 border border-zinc-200 flex items-center justify-center shrink-0">
+              <Activity className="w-5 h-5" />
+            </div>
+          </div>
+        </div>
+
+        {/* Danh sách thiết bị đang online trực tiếp */}
+        {onlineDevices.length > 0 && (
+          <div className="bg-white rounded-2xl border border-zinc-200 p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-bold text-zinc-800 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span>Thiết bị đang hoạt động trực tuyến ({onlineDevices.length})</span>
+              </h2>
+              <span className="text-[11px] text-zinc-400">Cập nhật thời gian thực</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {onlineDevices.map((dev) => (
+                <div
+                  key={dev.id}
+                  className="px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-zinc-800 truncate">{dev.deviceLabel}</div>
+                    <div className="text-[11px] text-zinc-500 truncate">
+                      {dev.albumCode
+                        ? `Đang xem [${dev.albumCode}] ${dev.albumTitle}`
+                        : dev.mode === 'admin'
+                          ? 'Đang ở Trang Quản Lý'
+                          : 'Đang ở Cổng Nhập Mã'}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 ${
+                      dev.isAdmin
+                        ? 'bg-zinc-900 text-amber-300'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {dev.isAdmin ? 'Studio' : 'Khách'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Bảng liệt kê lượt xem theo từng Album */}
+        {albums.length > 0 && (
+          <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-zinc-900">
+                Thống Kê Người Xem Theo Từng Album
+              </h2>
+              <span className="text-xs text-zinc-500 tabular-nums">
+                Tổng cộng {totalAlbumViewersSum} người xem trên {albums.length} album
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-zinc-50 text-zinc-500 border-b border-zinc-200">
+                  <tr>
+                    <th className="py-2.5 px-4 font-semibold">Mã &amp; Tên Album</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Người xem</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Lượt mở</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Đang online</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Xem gần nhất</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {albums.map((a) => {
+                    const stats = albumStatsMap.get(a.id) || {
+                      uniqueViewers: 0,
+                      totalHits: 0,
+                      lastViewedAt: null,
+                      onlineCount: 0,
+                    };
+                    const isSelected = activeAlbum?.id === a.id;
+                    return (
+                      <tr
+                        key={a.id}
+                        onClick={() => onSelectAlbum(a.id)}
+                        className={`cursor-pointer transition-colors ${
+                          isSelected ? 'bg-amber-50/50' : 'hover:bg-zinc-50'
+                        }`}
+                      >
+                        <td className="py-2.5 px-4">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-800 shrink-0">
+                              {a.code}
+                            </span>
+                            <span className="font-semibold text-zinc-900 truncate max-w-[260px]">
+                              {a.title}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-zinc-900 tabular-nums">
+                          {stats.uniqueViewers}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono text-zinc-600 tabular-nums">
+                          {stats.totalHits}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                          {stats.onlineCount > 0 ? (
+                            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                              {stats.onlineCount} thiết bị
+                            </span>
+                          ) : (
+                            <span className="text-zinc-400">0</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-right text-zinc-500 tabular-nums whitespace-nowrap">
+                          {formatViewTimestamp(stats.lastViewedAt)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* TRẠNG THÁI TRỐNG KHI CHƯA CÓ ALBUM NÀO (#admin-empty-albums-box) */}
       {albums.length === 0 ? (
         <section
@@ -115,7 +382,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <FolderOpen className="w-6 h-6" />
           </div>
           <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="font-serif text-xl sm:text-2xl font-bold text-zinc-900">
+            <h2 className="font-sans tracking-tight text-xl sm:text-2xl font-bold text-zinc-900">
               Chưa có album nào
             </h2>
             <p className="text-sm text-zinc-600 leading-relaxed">
@@ -149,6 +416,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 const isSelected = activeAlbum?.id === a.id;
                 const pSel = a.portalSelected?.length || 0;
                 const aSel = a.albumSelected?.length || 0;
+                const stats = albumStatsMap.get(a.id);
 
                 return (
                   <button
@@ -179,9 +447,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <BookOpen className="w-3.5 h-3.5" /> {aSel}/{a.albumQuota}
                         </span>
                       </div>
-                      {isSelected && (
-                        <span className="text-[11px] font-semibold text-amber-800">Đang xem</span>
-                      )}
+                      <span className="text-[11px] font-medium text-zinc-500 tabular-nums inline-flex items-center gap-1">
+                        <Users className="w-3 h-3 text-zinc-400" />
+                        {stats?.uniqueViewers || 0} xem
+                        {stats && stats.onlineCount > 0 ? ` · ${stats.onlineCount} online` : ''}
+                      </span>
                     </div>
                   </button>
                 );
@@ -201,11 +471,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <span aria-hidden="true">·</span>
                       <span className="tabular-nums">{activeAlbum.photos.length} ảnh gốc</span>
                       <span aria-hidden="true">·</span>
-                      <span>{activeAlbum.lastSavedAt ? `Lưu lúc ${activeAlbum.lastSavedAt}` : 'Khách chưa nhấn Lưu'}</span>
+                      <span className="tabular-nums">
+                        {albumStatsMap.get(activeAlbum.id)?.uniqueViewers || 0} người xem
+                      </span>
                       <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{Object.keys(activeAlbum.photoNotes || {}).length} ảnh có góp ý</span>
+                      <span>
+                        {activeAlbum.lastSavedAt ? `Lưu lúc ${activeAlbum.lastSavedAt}` : 'Khách chưa nhấn Lưu'}
+                      </span>
                     </div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-zinc-900">
+                    <h2 className="font-sans tracking-tight text-xl sm:text-2xl font-bold text-zinc-900">
                       {activeAlbum.title}
                     </h2>
                   </div>

@@ -23,7 +23,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, Er
       return (
         <div className="min-h-screen bg-[#FAF9F6] text-zinc-900 flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-white rounded-2xl border border-zinc-200 p-7 text-center space-y-4">
-            <h1 className="font-serif text-xl font-bold text-zinc-900">Không thể hiển thị giao diện</h1>
+            <h1 className="font-sans tracking-tight text-xl font-bold text-zinc-900">Không thể hiển thị giao diện</h1>
             <p className="text-xs text-zinc-600 leading-relaxed">{this.state.message}</p>
             <button
               type="button"

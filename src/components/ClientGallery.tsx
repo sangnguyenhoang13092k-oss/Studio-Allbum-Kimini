@@ -7,7 +7,7 @@ import {
   LayoutGrid,
   MessageSquarePlus,
   Download,
-  Maximize2,
+  ZoomIn,
   Sparkles,
   CloudUpload,
   CheckCircle2,
@@ -162,7 +162,7 @@ export const ClientGallery: React.FC<ClientGalleryProps> = ({
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">{album.photos.length} ảnh gốc</span>
             </div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-zinc-900 leading-snug">
+            <h1 className="font-sans tracking-tight text-2xl sm:text-3xl font-bold text-zinc-900 leading-snug">
               {album.title}
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600">
@@ -412,16 +412,17 @@ export const ClientGallery: React.FC<ClientGalleryProps> = ({
                           e.stopPropagation();
                           onOpenLightbox(photo.id);
                         }}
-                        title="Xem ảnh lớn"
+                        title="Phóng to &amp; xem chi tiết"
+                        aria-label="Phóng to &amp; xem chi tiết"
                         className="w-8 h-8 rounded-lg bg-zinc-900/75 hover:bg-zinc-900 text-white flex items-center justify-center transition-colors"
                       >
-                        <Maximize2 className="w-3.5 h-3.5" />
+                        <ZoomIn className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     {/* Dải chân thông tin Studio */}
                     <div className="absolute inset-x-0 bottom-0 px-2.5 py-1 bg-gradient-to-t from-black/85 via-black/65 to-transparent flex items-center justify-between gap-2 text-[10px] text-white pointer-events-none">
-                      <span className="font-serif font-semibold text-amber-300 truncate">
+                      <span className="font-sans tracking-tight font-semibold text-amber-300 truncate">
                         {settings.studioName || 'Studio'}
                       </span>
                       {settings.studioPhone && (
