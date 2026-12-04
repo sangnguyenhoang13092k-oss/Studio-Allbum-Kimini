@@ -31,31 +31,31 @@ export const SAMPLE_STUDIO_PHOTOS: Photo[] = [
   {
     id: 'sample_01',
     name: 'STUDIO_001.JPG',
-    url: '/src/assets/images/wedding_coastal_sunset_1796406412982.jpg',
+    url: './src/assets/images/wedding_coastal_sunset_1796406412982.jpg',
   },
   {
     id: 'sample_02',
     name: 'STUDIO_002.JPG',
-    url: '/src/assets/images/wedding_cathedral_arch_1796406412277.jpg',
+    url: './src/assets/images/wedding_cathedral_arch_1796406412277.jpg',
   },
   {
     id: 'sample_03',
     name: 'STUDIO_003.JPG',
-    url: '/src/assets/images/bride_studio_portrait_1796406413387.jpg',
+    url: './src/assets/images/bride_studio_portrait_1796406413387.jpg',
   },
   {
     id: 'sample_04',
     name: 'STUDIO_004.JPG',
-    url: '/src/assets/images/couple_garden_ceremony_1796406413578.jpg',
+    url: './src/assets/images/couple_garden_ceremony_1796406413578.jpg',
   },
   {
     id: 'sample_05',
     name: 'STUDIO_005.JPG',
-    url: '/src/assets/images/wedding_detail_rings_1796406414735.jpg',
+    url: './src/assets/images/wedding_detail_rings_1796406414735.jpg',
   },
   {
     id: 'sample_06',
     name: 'STUDIO_006.JPG',
-    url: '/src/assets/images/couple_classic_aodai_1796406415547.jpg',
+    url: './src/assets/images/couple_classic_aodai_1796406415547.jpg',
   },
 ];
