@@ -35,6 +35,7 @@ import { LightboxModal } from './components/LightboxModal';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AlbumEditorModal } from './components/AlbumEditorModal';
 import {
+  ClearSelectionsModal,
   DeleteAlbumModal,
   DriveHelpModal,
   GeneralNoteModal,
@@ -81,6 +82,7 @@ export default function App() {
   const [isCreatingNewAlbum, setIsCreatingNewAlbum] = useState(false);
   const [isBrandingOpen, setIsBrandingOpen] = useState(false);
   const [deleteTargetAlbum, setDeleteTargetAlbum] = useState<Album | null>(null);
+  const [clearSelectionsTarget, setClearSelectionsTarget] = useState<'portal' | 'album' | 'all' | null>(null);
   const [isDriveHelpOpen, setIsDriveHelpOpen] = useState(false);
   const [isSitesGuideOpen, setIsSitesGuideOpen] = useState(false);
 
@@ -727,6 +729,65 @@ export default function App() {
     }
   };
 
+  const handleRemoveSelectedPhotoFromAdmin = async (photoId: string, target: 'portal' | 'album') => {
+    if (!activeAlbum) return;
+    const updatedAlbum: Album = {
+      ...activeAlbum,
+      portalSelected:
+        target === 'portal'
+          ? (activeAlbum.portalSelected || []).filter((id) => id !== photoId)
+          : activeAlbum.portalSelected || [],
+      albumSelected:
+        target === 'album'
+          ? (activeAlbum.albumSelected || []).filter((id) => id !== photoId)
+          : activeAlbum.albumSelected || [],
+      updatedAt: Date.now(),
+    };
+    const nextAlbums = albums.map((a) => (a.id === updatedAlbum.id ? updatedAlbum : a));
+    setAlbums(nextAlbums);
+    await persistWorkspace(settings, nextAlbums, updatedAlbum);
+    showToast(
+      `Đã bỏ chọn 1 ảnh khỏi danh sách ${target === 'portal' ? 'Ảnh Cổng' : 'Ảnh Album'}.`,
+      'info',
+    );
+  };
+
+  const handleClearSelections = async (
+    target: 'portal' | 'album' | 'all',
+    includeNotes: boolean,
+  ) => {
+    if (!activeAlbum) return;
+    const updatedAlbum: Album = {
+      ...activeAlbum,
+      portalSelected:
+        target === 'portal' || target === 'all' ? [] : activeAlbum.portalSelected || [],
+      albumSelected:
+        target === 'album' || target === 'all' ? [] : activeAlbum.albumSelected || [],
+      photoNotes: target === 'all' && includeNotes ? {} : activeAlbum.photoNotes || {},
+      generalNote: target === 'all' && includeNotes ? '' : activeAlbum.generalNote || '',
+      lastSavedAt: target === 'all' ? null : activeAlbum.lastSavedAt,
+      updatedAt: Date.now(),
+    };
+
+    const nextAlbums = albums.map((a) => (a.id === updatedAlbum.id ? updatedAlbum : a));
+    setAlbums(nextAlbums);
+    setHasUnsavedClientChanges(false);
+    await persistWorkspace(settings, nextAlbums, updatedAlbum);
+
+    if (target === 'portal') {
+      showToast('Đã xóa tất cả lựa chọn Ảnh Cổng!', 'success');
+    } else if (target === 'album') {
+      showToast('Đã xóa tất cả lựa chọn Ảnh Album!', 'success');
+    } else {
+      showToast(
+        includeNotes
+          ? 'Đã xóa toàn bộ lựa chọn và ghi chú của album!'
+          : 'Đã xóa toàn bộ lựa chọn Ảnh Cổng & Ảnh Album!',
+        'success',
+      );
+    }
+  };
+
   const editingNotePhoto = useMemo(() => {
     if (!displayedClientAlbum || !editingNotePhotoId) return null;
     return displayedClientAlbum.photos.find((p) => p.id === editingNotePhotoId) || null;
@@ -819,6 +880,8 @@ export default function App() {
               setActiveAlbumId(id);
               setMode('client');
             }}
+            onRequestClearSelections={(target) => setClearSelectionsTarget(target)}
+            onRemoveSelectedPhoto={handleRemoveSelectedPhotoFromAdmin}
           />
         )}
       </main>
@@ -890,6 +953,17 @@ export default function App() {
         album={deleteTargetAlbum}
         onClose={() => setDeleteTargetAlbum(null)}
         onConfirmDelete={handleDeleteAlbum}
+      />
+
+      <ClearSelectionsModal
+        target={clearSelectionsTarget}
+        albumTitle={activeAlbum?.title || ''}
+        hasNotes={
+          Boolean(activeAlbum?.generalNote) ||
+          Object.keys(activeAlbum?.photoNotes || {}).length > 0
+        }
+        onClose={() => setClearSelectionsTarget(null)}
+        onConfirm={handleClearSelections}
       />
 
       <DriveHelpModal isOpen={isDriveHelpOpen} onClose={() => setIsDriveHelpOpen(false)} />

@@ -18,6 +18,7 @@ import {
   Users,
   MonitorSmartphone,
   Activity,
+  X,
 } from 'lucide-react';
 import { ResilientPhoto } from './ResilientPhoto';
 import { buildClientShareUrl, isSandboxOrIframeUrl } from '../utils/imageExport';
@@ -46,6 +47,8 @@ interface AdminDashboardProps {
   onCopyFilenames: (type: 'portal' | 'album') => void;
   onCopyFullReport: () => void;
   onPreviewAlbumInClientMode: (albumId: string) => void;
+  onRequestClearSelections: (target: 'portal' | 'album' | 'all') => void;
+  onRemoveSelectedPhoto: (photoId: string, target: 'portal' | 'album') => void;
 }
 
 const ONLINE_WINDOW_MS = 45_000;
@@ -76,6 +79,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onCopyFilenames,
   onCopyFullReport,
   onPreviewAlbumInClientMode,
+  onRequestClearSelections,
+  onRemoveSelectedPhoto,
 }) => {
   const [quickPublicUrl, setQuickPublicUrl] = useState(settings.publicSiteUrl || '');
 
@@ -602,14 +607,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         Ảnh Cổng ({activeAlbum.portalSelected?.length || 0}/{activeAlbum.portalQuota})
                       </h3>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onCopyFilenames('portal')}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy Tên File</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {(activeAlbum.portalSelected?.length || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestClearSelections('portal')}
+                          title="Xóa hết Ảnh Cổng đã chọn"
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Xóa chọn</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onCopyFilenames('portal')}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>Copy Tên File</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -647,6 +665,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <div className="text-[11px] text-zinc-400 mt-0.5">Không có yêu cầu chỉnh sửa riêng</div>
                               )}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveSelectedPhoto(id, 'portal')}
+                              title="Bỏ chọn ảnh này"
+                              aria-label={`Bỏ chọn ${photo.name}`}
+                              className="w-7 h-7 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         );
                       })
@@ -665,14 +692,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         Ảnh Album ({activeAlbum.albumSelected?.length || 0}/{activeAlbum.albumQuota})
                       </h3>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onCopyFilenames('album')}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy Tên File</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {(activeAlbum.albumSelected?.length || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestClearSelections('album')}
+                          title="Xóa hết Ảnh Album đã chọn"
+                          className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Xóa chọn</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onCopyFilenames('album')}
+                        className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>Copy Tên File</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -710,6 +750,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 <div className="text-[11px] text-zinc-400 mt-0.5">Không có yêu cầu chỉnh sửa riêng</div>
                               )}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => onRemoveSelectedPhoto(id, 'album')}
+                              title="Bỏ chọn ảnh này"
+                              aria-label={`Bỏ chọn ${photo.name}`}
+                              className="w-7 h-7 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors shrink-0"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         );
                       })
@@ -718,19 +767,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               </section>
 
-              {/* Thẻ C: Xuất Báo Cáo Toàn Bộ */}
+              {/* Thẻ C: Xuất Báo Cáo Toàn Bộ & Xóa Lựa Chọn */}
               <section className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <span className="text-xs text-zinc-600">
-                  Xuất toàn bộ tên tệp gốc &amp; yêu cầu chỉnh sửa để gửi cho bộ phận Photoshop/Design:
+                  Xuất toàn bộ tên tệp gốc &amp; yêu cầu chỉnh sửa hoặc xóa bỏ các lựa chọn hiện tại của album:
                 </span>
-                <button
-                  type="button"
-                  onClick={onCopyFullReport}
-                  className="px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white transition-colors inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-amber-400" />
-                  <span>Sao Chép Toàn Bộ Kết Quả &amp; Góp Ý</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {((activeAlbum.portalSelected?.length || 0) > 0 ||
+                    (activeAlbum.albumSelected?.length || 0) > 0 ||
+                    Object.keys(activeAlbum.photoNotes || {}).length > 0 ||
+                    Boolean(activeAlbum.generalNote)) && (
+                    <button
+                      type="button"
+                      onClick={() => onRequestClearSelections('all')}
+                      className="px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Xóa Bỏ Các Lựa Chọn</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onCopyFullReport}
+                    className="px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-amber-400" />
+                    <span>Sao Chép Toàn Bộ Kết Quả &amp; Góp Ý</span>
+                  </button>
+                </div>
               </section>
             </div>
           )}

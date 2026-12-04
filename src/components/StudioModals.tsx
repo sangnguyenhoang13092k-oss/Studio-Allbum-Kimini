@@ -615,6 +615,93 @@ export const DeleteAlbumModal: React.FC<DeleteAlbumModalProps> = ({
   );
 };
 
+/* ==================== 5B. MODAL XÁC NHẬN XÓA LỰA CHỌN CỦA KHÁCH ==================== */
+interface ClearSelectionsModalProps {
+  target: 'portal' | 'album' | 'all' | null;
+  albumTitle: string;
+  hasNotes: boolean;
+  onClose: () => void;
+  onConfirm: (target: 'portal' | 'album' | 'all', includeNotes: boolean) => Promise<void>;
+}
+
+export const ClearSelectionsModal: React.FC<ClearSelectionsModalProps> = ({
+  target,
+  albumTitle,
+  hasNotes,
+  onClose,
+  onConfirm,
+}) => {
+  const [includeNotes, setIncludeNotes] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
+
+  useEffect(() => {
+    if (target) setIncludeNotes(false);
+  }, [target]);
+
+  if (!target) return null;
+
+  const targetLabel =
+    target === 'portal'
+      ? 'tất cả Ảnh Cổng đã chọn'
+      : target === 'album'
+        ? 'tất cả Ảnh Album đã chọn'
+        : 'toàn bộ Ảnh Cổng & Ảnh Album đã chọn';
+
+  const handleConfirm = async () => {
+    setIsClearing(true);
+    await onConfirm(target, target === 'all' ? includeNotes : false);
+    setIsClearing(false);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-zinc-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-zinc-200 space-y-4 text-center">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+          <Trash2 className="w-5 h-5" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-base font-bold text-zinc-900">Xóa Bỏ Các Lựa Chọn?</h3>
+          <p className="text-xs text-zinc-500 leading-relaxed">
+            Bạn có chắc muốn xóa <strong className="text-zinc-800">{targetLabel}</strong> trong album{' '}
+            <strong className="text-zinc-800">{albumTitle}</strong> để khách chọn lại từ đầu?
+          </p>
+        </div>
+
+        {target === 'all' && hasNotes && (
+          <label className="flex items-center justify-center gap-2 text-xs text-zinc-700 bg-zinc-50 border border-zinc-200 rounded-xl px-3 py-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeNotes}
+              onChange={(e) => setIncludeNotes(e.target.checked)}
+              className="rounded border-zinc-300 text-rose-600 focus:ring-rose-500"
+            />
+            <span>Xóa luôn ghi chú chỉnh sửa ảnh &amp; góp ý chung</span>
+          </label>
+        )}
+
+        <div className="flex gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            disabled={isClearing}
+            onClick={handleConfirm}
+            className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white"
+          >
+            {isClearing ? 'Đang xóa...' : 'Xác Nhận Xóa'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /* ==================== 6. MODAL HƯỚNG DẪN DRIVE & GOOGLE SITES ==================== */
 export const DriveHelpModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
