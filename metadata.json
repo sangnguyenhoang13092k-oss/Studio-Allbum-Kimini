@@ -1,0 +1,6 @@
+{
+  "name": "Sang Nguyễn Studio — Chọn Ảnh Album & Ảnh Cổng",
+  "description": "Cổng duyệt và chọn ảnh Album, Ảnh Cổng chuyên nghiệp dành cho khách hàng và Studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
