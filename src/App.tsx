@@ -27,6 +27,7 @@ import {
   downloadConfiguredJsonBackup,
   downloadPhotoWithStudioBanner,
 } from './utils/imageExport';
+import { syncDocumentBrand } from './utils/documentBrand';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ClientCodeGateView, ClientNoAlbumsView } from './components/ClientViews';
@@ -339,6 +340,15 @@ export default function App() {
       setViewerRecords(localUpdated);
     }
   }, [mode, adminAuthenticated, displayedClientAlbum]);
+
+  // Đồng bộ tên Studio & Logo lên tiêu đề + biểu tượng thanh thẻ trình duyệt
+  useEffect(() => {
+    const subtitle =
+      mode === 'admin'
+        ? 'Quản Lý Studio'
+        : displayedClientAlbum?.title || 'Chọn Ảnh Album & Ảnh Cổng';
+    void syncDocumentBrand(settings.studioName, settings.studioLogo, subtitle);
+  }, [settings.studioName, settings.studioLogo, mode, displayedClientAlbum?.title]);
 
   // Phát tín hiệu thiết bị đang online (heartbeat mỗi 20 giây)
   useEffect(() => {
